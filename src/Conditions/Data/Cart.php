@@ -140,14 +140,13 @@ class Cart {
 			return [];
 		}
 
-		$term_ids = [];
+		// Every product at once: one query for the cart, rather than one per
+		// line -- wp_get_object_terms() is not cached, so a twelve-line cart
+		// asked twelve times.
+		$ids   = array_values( array_unique( array_map( 'intval', array_column( $contents, 'id' ) ) ) );
+		$terms = wp_get_object_terms( $ids, $taxonomy, [ 'fields' => 'ids' ] );
 
-		foreach ( $contents as $item ) {
-			$terms    = wp_get_object_terms( $item['id'], $taxonomy, [ 'fields' => 'ids' ] );
-			$term_ids = array_merge( $term_ids, is_array( $terms ) ? $terms : [] );
-		}
-
-		return array_unique( $term_ids );
+		return is_array( $terms ) ? array_values( array_unique( array_map( 'intval', $terms ) ) ) : [];
 	}
 
 	/**
