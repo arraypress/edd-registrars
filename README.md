@@ -25,6 +25,8 @@ It replaces eight separate packages that each did one of these.
 * Show a figure on the customer screen alongside EDD's own
 * Add a view to the logs screen
 * Add a tool to the recount screen, with the batch loop handled
+* Keep a log of refused checkouts in EDD's own logs table, with a list, a
+  "let them through" action, a daily clear-out and personal data export
 * Give a sugarcommerce/conditions rule set EDD's conditions — cart, checkout,
   customer, order, product, store, commission and recipient — and answer its
   velocity rules from EDD's order tables
@@ -101,14 +103,55 @@ Fixed on the way: the cart's product-age conditions (average, newest, oldest,
 median) compared a UTC publish date with the site's local time, so every
 age was off by the site's UTC offset.
 
+## A log of refused checkouts
+
+A plugin that refuses checkouts (by country, IP address or anything else)
+writes each refusal to EDD's `edd_logs` under its own log type: the reason,
+what was refused (the title, so the list's search finds it), the email (the
+content), the rule that matched, the cart's total and products. There is no
+new table. `Refusals\Refusals::register()` also lists them under Downloads on
+sugarcommerce/tables, filtered by reason and period, with the plugin's own
+row actions asked first in a dialog. It clears out entries older than the
+plugin's setting from a daily WP-Cron job in bounded batches, answers
+WordPress's personal data export and erasure for an address, and names the
+type in EDD 3.7's log registry. Require `sugarcommerce/tables`,
+`sugarcommerce/data` and `sugarcommerce/privacy` alongside this library to
+use it.
+
+```php
+use ArrayPress\EDD\Register\Refusals\Refusals;
+
+add_action( 'init', function () {
+	Refusals::register( 'my_country_rules', [
+		'type'    => 'country_refusal',               // EDD log type, at most 20 characters
+		'label'   => __( 'Checkouts refused by country', 'my-plugin' ),
+		'name'    => __( 'My Country Rules', 'my-plugin' ),
+		'reasons' => [ 'blocked' => __( 'Blocked country', 'my-plugin' ) ],
+		'days'    => fn(): int => (int) edd_get_option( 'my_refusal_log_days', 90 ),
+		'subject' => [ 'label' => __( 'Country', 'my-plugin' ), 'name' => fn( $entry ) => edd_get_country_name( $entry->subject ) ],
+		'screen'  => [ 'page_title' => __( 'Checkouts Refused by Country', 'my-plugin' ), 'row_actions' => [ /* tables row actions */ ] ],
+	] );
+} );
+
+// Where the checkout is refused, after edd_set_error():
+Refusals::get( 'my_country_rules' )?->record( 'blocked', $country, [ 'rule' => $country ], (array) $posted );
+```
+
+Hooks start with the id: `{id}_record_refusal`, `{id}_refusal_recorded` and
+`{id}_refusal_log_days`. The daily job is `{id}_prune_refusals`; clear it on
+deactivation. One page of the list is four queries, however many rows it
+shows. Its tests run in their own process: `phpunit -c phpunit-refusals.xml.dist`
+(`composer test` runs both).
+
 ## Requirements
 
 * PHP 8.3 or later
-* WordPress 7.1 or later
-* Easy Digital Downloads 3.0 or later
+* WordPress 7.2 or later
+* Easy Digital Downloads 3.0 or later (3.7 for the refused-checkout log)
 * sugarcommerce/columns (the table columns' base class; it replaced
   arraypress/wp-register-columns, and wp-array-utils is no longer needed)
 * sugarcommerce/conditions, for the EDD conditions only
+* sugarcommerce/tables, data and privacy, for the refused-checkout log only
 
 ## License
 

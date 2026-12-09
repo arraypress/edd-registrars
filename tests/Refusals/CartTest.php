@@ -1,0 +1,43 @@
+<?php
+/**
+ * The cart, the email and the products' names.
+ *
+ * @package ArrayPress\EDD\Register\Refusals
+ */
+
+declare( strict_types=1 );
+
+namespace ArrayPress\EDD\Register\Tests\Refusals;
+
+use ArrayPress\EDD\Register\Refusals\Cart;
+use ArrayPress\EDD\Register\Refusals\Entry;
+
+final class CartTest extends TestCase {
+
+	public function test_lines_keep_their_product_price_and_quantity_and_drop_junk(): void {
+		$lines = Cart::clean_items(
+			[
+				[ 'id' => '4', 'options' => [ 'price_id' => '2' ], 'quantity' => '3' ],
+				[ 'id' => 5, 'price_id' => null ],
+				[ 'id' => 'x' ],
+				'junk',
+			]
+		);
+
+		$this->assertSame(
+			[
+				[ 'id' => 4, 'price_id' => 2, 'quantity' => 3 ],
+				[ 'id' => 5, 'price_id' => null, 'quantity' => 1 ],
+			],
+			$lines
+		);
+	}
+
+	public function test_names_say_the_price_option_and_quantity(): void {
+		$GLOBALS['refusals_posts'][4] = 'Vocal Pack';
+
+		$entry = new Entry( 1, '', 'blocked', 'DE', '', 0, [ 'products' => [ [ 'id' => 4, 'price_id' => 1, 'quantity' => 2 ], [ 'id' => 8 ] ] ] );
+
+		$this->assertSame( [ 'Vocal Pack (Pro) × 2', 'Product #8' ], Cart::names( $entry ) );
+	}
+}

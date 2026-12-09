@@ -9,6 +9,8 @@
     <testsuites>
         <testsuite name="EDD Register Email Tags">
             <directory>tests</directory>
+            <!-- Their own stubs and process: phpunit-refusals.xml.dist. -->
+            <exclude>tests/Refusals</exclude>
         </testsuite>
     </testsuites>
     <source>
